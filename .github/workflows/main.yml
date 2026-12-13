@@ -10,6 +10,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Arrange files
+        run: |
+          mkdir -p app/src/main/java/com/flousi/app app/src/main/assets app/src/main/res/drawable app/src/main/res/values
+          mv MainActivity.java app/src/main/java/com/flousi/app/
+          mv AndroidManifest.xml app/src/main/
+          mv index.html app/src/main/assets/
+          mv icon.xml app/src/main/res/drawable/
+          mv strings.xml app/src/main/res/values/
+          mv build.gradle app/
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
