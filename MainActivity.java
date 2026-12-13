@@ -1,6 +1,19 @@
 package com.flousi.app;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -63,6 +76,61 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 Toast.makeText(this, "الحفظ ما نجحش", Toast.LENGTH_LONG).show();
             }
+        }
+    }
+
+    @JavascriptInterface
+    public void remind(String json) {
+        getSharedPreferences("reminders", MODE_PRIVATE).edit().putString("list", json).apply();
+        schedule(getApplicationContext());
+        if (Build.VERSION.SDK_INT >= 33 && !"[]".equals(json)
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 3));
+        }
+    }
+
+    static void schedule(Context c) {
+        AlarmManager alarms = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        int flags = PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT;
+        for (int i = 0; i < 100; i++) {
+            alarms.cancel(PendingIntent.getBroadcast(c, i, new Intent(c, Alarm.class), flags));
+        }
+        SharedPreferences prefs = c.getSharedPreferences("reminders", Context.MODE_PRIVATE);
+        try {
+            JSONArray list = new JSONArray(prefs.getString("list", "[]"));
+            for (int i = 0; i < list.length() && i < 100; i++) {
+                JSONObject item = list.getJSONObject(i);
+                if (item.getLong("t") <= System.currentTimeMillis()) continue;
+                Intent intent = new Intent(c, Alarm.class)
+                        .putExtra("id", i)
+                        .putExtra("title", item.getString("title"))
+                        .putExtra("text", item.getString("text"));
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, item.getLong("t"),
+                        PendingIntent.getBroadcast(c, i, intent, flags));
+            }
+        } catch (Exception e) {
+            android.util.Log.e("flousi", "schedule", e);
+        }
+    }
+
+    public static class Alarm extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent intent) {
+            if (!intent.hasExtra("title")) {
+                schedule(c);
+                return;
+            }
+            NotificationManager manager = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            manager.createNotificationChannel(new NotificationChannel("dues", "مواعيد الدفع", NotificationManager.IMPORTANCE_HIGH));
+            PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+            Notification n = new Notification.Builder(c, "dues")
+                    .setSmallIcon(R.drawable.icon)
+                    .setContentTitle(intent.getStringExtra("title"))
+                    .setContentText(intent.getStringExtra("text"))
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build();
+            manager.notify(intent.getIntExtra("id", 0), n);
         }
     }
 
