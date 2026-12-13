@@ -1,0 +1,8 @@
+plugins { id "com.android.application" version "8.7.3" }
+android {
+    namespace "com.flousi.app"
+    compileSdk 35
+    defaultConfig { applicationId "com.flousi.app"; minSdk 26; targetSdk 34; versionCode 1; versionName "1.0" }
+    // fixed key so a new APK installs over the old one and keeps the data
+    signingConfigs { debug { storeFile file("../flousi.p12"); storeType "pkcs12"; storePassword "flousi-local"; keyAlias "flousi"; keyPassword "flousi-local" } }
+}
